@@ -763,7 +763,7 @@ async function doSave() {
   if (failed) { btn.disabled = false; err.textContent = "保存できませんでした。通信や権限を確認してください。" + errSuffix(); return; }
   state.month = date.slice(0, 7);
   state.editId = null;
-  state.tradeId = ""; state.ocrHtml = ""; state.candsHtml = ""; state.tradeView = "";
+  state.memoAuto = false; state.tradeId = ""; state.ocrHtml = ""; state.candsHtml = ""; state.tradeView = "";
   const extra = isS && (fee || ship) ? "（" + [fee ? "手数料 " + yen(fee) : "", ship ? "送料 " + yen(ship) : ""].filter(Boolean).join("・") + "）" : "";
   toast(done ? (wasEdit ? "保存しました" : (it ? "記録して、在庫から外しました" : "記録しました") + extra) : "通信待ちです。つながると自動で保存されます");
   go("home");
@@ -1236,13 +1236,14 @@ function updateSaleHints() {
     hint.innerHTML = thumbImg(it) + "✓ " + esc(it.name) + "（仕入れ値 " + yen(costOf(it)) + (isProvisional(it) ? "・見込み" : "") + "）";
     hint.className = "hint ok";
     const memoEl = $("f-memo");
-    if (memoEl && !memoEl.value.trim()) memoEl.value = it.name;
+    if (memoEl && (!memoEl.value.trim() || state.memoAuto)) { memoEl.value = it.name; state.memoAuto = true; }
     return;
   }
   else if (it.status === "sold") { hint.textContent = "この商品は、すでに販売済みです。"; hint.className = "hint ng"; }
   else { hint.textContent = "この商品は、在庫から外れています。"; hint.className = "hint ng"; }
 }
 app.addEventListener("input", (e) => {
+  if (e.target.id === "f-memo") state.memoAuto = false;
   if (e.target.id === "f-fee" || e.target.id === "f-ship") e.target.value = fmtNum(e.target.value);
   if (e.target.id === "f-amt" || e.target.id === "f-no" || e.target.id === "f-fee" || e.target.id === "f-ship") setTimeout(updateSaleHints, 0);
 });
@@ -2465,7 +2466,8 @@ function applyTrade(t, text, candInfo, queryThumbUrl) {
     const tc = computeCands(t.title);
     if (tc.length && tc[0].sc >= 0.55 && (tc.length === 1 || tc[0].sc - tc[1].sc >= 0.15)) vals["f-no"] = tc[0].it.no;
   }
-  if (!vals["f-no"] && t.title) vals["f-memo"] = t.title.slice(0, 100);
+  if (!vals["f-no"] && t.title) { vals["f-memo"] = t.title.slice(0, 100); state.memoAuto = true; }
+  else if (vals["f-no"]) { const mi = findItemByNo(vals["f-no"]); if (mi) { vals["f-memo"] = mi.name; state.memoAuto = true; } }
   state.candsHtml = candsHtml(ci.merged);
   let msg;
   if (!got.length && !ci.merged.length) msg = "読み取れた項目がありません。別の画像にするか、手で入力してください。";
@@ -2550,7 +2552,7 @@ $("dock").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b || !me) return;
   if (b.dataset.view === "add") {
     if (ocrBusy && state.view === "add" && state.type === "sales") { toast("画像を読み取っています。もう少しお待ちください。"); return; }
-    state.editId = null; state.type = "sales"; state.tradeId = ""; state.ocrHtml = ""; state.candsHtml = ""; state.tradeView = "";
+    state.editId = null; state.type = "sales"; state.memoAuto = false; state.tradeId = ""; state.ocrHtml = ""; state.candsHtml = ""; state.tradeView = "";
   }
   go(b.dataset.view);
 });
